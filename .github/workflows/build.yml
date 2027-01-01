@@ -1,9 +1,12 @@
-name: Build APK
+name: Build and Release APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -13,8 +16,65 @@ jobs:
 
       - name: Unzip project
         run: |
-          unzip -o -q ./*.zip
-          ls
+          if ls *.zip 1>/dev/null 2>&1; then
+            unzip -o *.zip -d .
+          fi
+          if [ ! -f settings.gradle.kts ]; then
+            echo "::error::settings.gradle.kts not found in the zip root"
+            ls -la
+            exit 1
+          fi
+
+      - name: Prepare signing key
+        run: |
+          base64 -d > "$RUNNER_TEMP/faudio.p12" <<'KEY'
+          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
+          AicQ
+          KEY
 
       - uses: actions/setup-java@v4
         with:
@@ -25,10 +85,30 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Set version number
+        run: echo "APP_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Build signed APK
+        env:
+          KEYSTORE_PASSWORD: m-At5aFqXkhVSqUfeoH1Rkx3
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/faudio.p12"
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk FAudio.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: F-Audio-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: FAudio.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$APP_VERSION_CODE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" FAudio.apk --clobber
+          else
+            gh release create "$TAG" FAudio.apk --target "$GITHUB_SHA" \
+              --title "F Audio 1.2.$APP_VERSION_CODE" --notes "Automatic build" --latest
+          fi
